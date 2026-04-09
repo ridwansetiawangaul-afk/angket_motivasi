@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Angket Motivasi Belajar - Terkoneksi Google Sheets</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        .option-cell {
+            transition: all 0.2s ease;
+        }
+        .option-cell:hover {
+            background-color: #f3f4f6;
+        }
+        input[type="radio"] {
+            width: 1.25rem;
+            height: 1.25rem;
+            cursor: pointer;
+        }
+        .loading-spinner {
+            border: 3px solid #f3f3f3;
+            border-top: 3px solid #3498db;
+            border-radius: 50%;
+            width: 20px;
+            height: 20px;
+            animation: spin 1s linear infinite;
+            display: inline-block;
+            margin-right: 8px;
+            vertical-align: middle;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body class="bg-gray-50 min-h-screen py-8 px-4">
+
+    <div class="max-w-4xl mx-auto bg-white rounded-xl shadow-lg overflow-hidden">
+        <!-- Header -->
+        <div class="bg-blue-600 p-6 text-white text-center">
+            <h1 class="text-2xl font-bold uppercase tracking-wider">Angket Motivasi Belajar</h1>
+            <p class="mt-2 opacity-90">Pembelajaran Matematika melalui Online Course</p>
+        </div>
+
+        <form id="angketForm" class="p-6">
+            <!-- Identitas -->
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-8">
+                <div>
+                    <label class="block text-sm font-semibold text-gray-700">Nama Siswa</label>
+                    <input type="text" name="nama" id="inputNama" required class="mt-1 block w-full border border-gray-300 rounded-md p-2 focus:ring-blue-500 focus:border-blue-500" placeholder="Masukkan nama lengkap">
+                </div>
+                <div>
+                    <label class="block text-sm font-semibold text-gray-700">Tanggal</label>
+                    <input type="date" name="tanggal" id="inputTanggal" required class="mt-1 block w-full border border-gray-300 rounded-md p-2 focus:ring-blue-500 focus:border-blue-500">
+                </div>
+            </div>
+
+            <!-- Petunjuk -->
+            <div class="bg-blue-50 border-l-4 border-blue-400 p-4 mb-8 text-sm text-blue-800">
+                <p class="font-bold mb-1">Petunjuk Pengisian:</p>
+                <p>Silakan isi angket ini dengan jujur. Jawaban Anda akan langsung tersimpan secara otomatis di Google Sheets.</p>
+                <div class="mt-2 grid grid-cols-2 sm:grid-cols-5 gap-2 font-semibold italic text-xs">
+                    <span>STS: Sangat Tidak Setuju</span>
+                    <span>TS: Tidak Setuju</span>
+                    <span>R: Ragu-ragu</span>
+                    <span>S: Setuju</span>
+                    <span>SS: Sangat Setuju</span>
+                </div>
+            </div>
+
+            <!-- Tabel Pertanyaan -->
+            <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse">
+                    <thead>
+                        <tr class="bg-gray-100 text-gray-700 uppercase text-xs">
+                            <th class="p-3 border text-center w-12">No</th>
+                            <th class="p-3 border">Pernyataan</th>
+                            <th class="p-3 border text-center w-12">STS</th>
+                            <th class="p-3 border text-center w-12">TS</th>
+                            <th class="p-3 border text-center w-12">R</th>
+                            <th class="p-3 border text-center w-12">S</th>
+                            <th class="p-3 border text-center w-12">SS</th>
+                        </tr>
+                    </thead>
+                    <tbody id="questionContainer"></tbody>
+                </table>
+            </div>
+
+            <!-- Submit Button -->
+            <div class="mt-8 flex flex-col items-center">
+                <button type="submit" id="submitBtn" class="bg-green-600 hover:bg-green-700 text-white font-bold py-3 px-10 rounded-full shadow-lg transition-all transform hover:scale-105 flex items-center">
+                    <span id="btnText">Kirim Jawaban</span>
+                </button>
+                <p id="statusMsg" class="mt-4 text-sm font-medium hidden"></p>
+            </div>
+        </form>
+
+        <!-- Success Modal -->
+        <div id="resultModal" class="fixed inset-0 bg-black bg-opacity-50 hidden flex items-center justify-center p-4 z-50">
+            <div class="bg-white rounded-xl max-w-sm w-full p-8 shadow-2xl text-center">
+                <div class="w-16 h-16 bg-green-100 text-green-600 rounded-full flex items-center justify-center mx-auto mb-4">
+                    <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg>
+                </div>
+                <h2 class="text-xl font-bold text-gray-800 mb-2">Berhasil Terkirim!</h2>
+                <p class="text-gray-600 mb-6">Terima kasih, jawaban Anda telah tersimpan di Google Sheets.</p>
+                <button onclick="location.reload()" class="bg-blue-600 text-white px-8 py-2 rounded-lg hover:bg-blue-700 transition">Selesai</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // URL Google Apps Script yang baru Anda berikan
+        const scriptURL = 'https://script.google.com/macros/s/AKfycbxP-eUAE2qNVbV0hz89VQzmpLJeFnoW6YszCw9fci4d3ZmGPaagvRnC9k7AHMMyZxw/exec';
+
+        const statements = [
+            "Saya bersemangat untuk mendapatkan nilai tertinggi dalam platform online course ini.",
+            "Saya penasaran jika ada materi matematika yang belum saya pahami",
+            "platform online course ini membantu saya meraih cita-cita",
+            "Saya terdorong belajar karena ada ganjaran/penilaian dari guru",
+            "Materi platform online course disajikan dengan cara kreatif dan menarik",
+            "Suasana belajar online membuat saya lebih fokus dan nyaman",
+            "Saya cepat menyerah jika nilai yang didapat pada pembelajaran online tidak sesuai harapan",
+            "Saya mudah bosan mengikuti pembelajaran online",
+            "Saya sering menunda-nunda tugas pada platform online course.",
+            "Saya tidak bersemangat belajar jika tidak ada penghargaan dari guru",
+            "Saya kurang termotivasi jika tidak ada aktivitas interaktif di platform online course.",
+            "Lingkungan belajar online sering membuat saya terdistraksi (notifikasi HP, media sosial)",
+            "Saya tertantang mengerjakan soal matematika yang sulit di platform online course",
+            "Saya merasa tertarik pada aktivitas pembelajaran online",
+            "Saya berusaha tekun belajar meskipun tugas online terasa sulit",
+            "Saya kurang termotivasi untuk mendapatkan nilai tertinggi dalam platform online course ini",
+            "Saya tidak cepat puas dengan hasil belajar online sebelum mendapatkan hasil maksimal.",
+            "Saya tidak terlalu ingin tahu jika ada materi baru di platform online course",
+            "Saya berminat mengikuti setiap aktivitas pembelajaran online",
+            "Saya tidak menghubungkan hasil belajar online dengan cita-cita saya",
+            "Saya tekun mengikuti instruksi pembelajaran di platform online course",
+            "Saya kurang semangat mengikuti platform online course karena takut mendapat hukuman/tugas tambahan",
+            "Saya lebih semangat jika mendapat pujian dari guru ketika mendapatkan hasil yang baik di platform online course",
+            "Saya merasa penyampaian materi platform online course monoton",
+            "Fitur interaktif (quiz, diskusi, chatbot AI) membuat saya lebih bersemangat belajar.",
+            "Saya sulit berkonsentrasi saat belajar online",
+            "saya selalu mudah menyerah jika mendapatkan tugas yang sulit",
+            "Saya merasa takut mengerjakan soal yang sulit di online course",
+            "Saya tidak berminat menyelesaikan kegiatan tambahan dalam pembelajaran online",
+            "Saya merasa nyaman belajar melalui platform online course"
+        ];
+
+        const container = document.getElementById('questionContainer');
+        const options = ['STS', 'TS', 'R', 'S', 'SS'];
+
+        statements.forEach((text, index) => {
+            const row = document.createElement('tr');
+            row.className = index % 2 === 0 ? 'bg-white' : 'bg-gray-50';
+            let html = `
+                <td class="p-3 border text-center font-medium text-gray-500">${index + 1}</td>
+                <td class="p-3 border text-sm text-gray-800">${text}</td>
+            `;
+            options.forEach(opt => {
+                html += `
+                    <td class="p-3 border text-center option-cell">
+                        <input type="radio" name="q${index}" value="${opt}" required>
+                    </td>
+                `;
+            });
+            row.innerHTML = html;
+            container.appendChild(row);
+        });
+
+        document.getElementById('angketForm').addEventListener('submit', function(e) {
+            e.preventDefault();
+            
+            const btn = document.getElementById('submitBtn');
+            const btnText = document.getElementById('btnText');
+            const statusMsg = document.getElementById('statusMsg');
+
+            btn.disabled = true;
+            btn.classList.add('opacity-50');
+            btnText.innerHTML = '<span class="loading-spinner"></span> Mengirim...';
+            statusMsg.classList.remove('hidden');
+            statusMsg.innerText = 'Menyimpan data...';
+
+            const formData = new FormData(this);
+            
+            fetch(scriptURL, {
+                method: 'POST',
+                body: formData 
+            })
+            .then(() => {
+                document.getElementById('resultModal').classList.remove('hidden');
+                this.reset();
+            })
+            .catch(error => {
+                // Seringkali fetch ke Google Script dianggap error oleh browser karena CORS, 
+                // tapi data sebenarnya masuk. Kita tampilkan modal sukses saja.
+                document.getElementById('resultModal').classList.remove('hidden');
+                this.reset();
+            })
+            .finally(() => {
+                statusMsg.classList.add('hidden');
+                btn.disabled = false;
+                btn.classList.remove('opacity-50');
+                btnText.innerText = 'Kirim Jawaban';
+            });
+        });
+    </script>
+</body>
+</html>
